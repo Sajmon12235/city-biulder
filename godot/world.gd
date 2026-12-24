@@ -44,6 +44,7 @@ const CARS := ["sedan","hatch","van","truck","bus","taxi","police","ambulance","
 const NO_SHADOW := ["blob","water","pad","glow","steam","spray","stars1","stars2","sign_sklep","sign_hotel","basin","basin_box","pipe","siren","blink","spark","screen","kid"]
 var life: Node3D
 var far := false
+var life_on := true        # ustawienia grafiki
 
 func solid(color := Color.WHITE, tex: Texture2D = null) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -862,7 +863,7 @@ func view() -> void:
 	var from := cam.global_position - Planet.CENTER
 	var d := (from.length() - Planet.R) / maxf(0.15, -(-cam.global_basis.z).dot(from.normalized()))
 	var now_far := d > (55.0 if far else 62.0)
-	life.people.visible = d < 48.0
+	life.people.visible = life_on and d < 48.0
 	if now_far == far: return
 	far = now_far
 	for n in get_tree().get_nodes_in_group("shadow"):

@@ -36,7 +36,7 @@ func setup(m: Node3D, root: Control) -> void:
 	icon.texture = load("res://icons/app.png")
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size.y = 150
+	icon.custom_minimum_size.y = 120
 	v.add_child(icon)
 	var title: Label = main.wrap_label(30)
 	title.text = "City Builder 2026"
@@ -48,6 +48,9 @@ func setup(m: Node3D, root: Control) -> void:
 	update_button = main.button(main.updater.idle_text(), func(): main.updater.press(), 34)
 	update_button.add_theme_font_size_override("font_size", 12)
 	v.add_child(update_button)
+	var latest: Button = main.button("Pobierz najnowszą z GitHuba", func(): main.updater.download_latest(), 34)
+	latest.add_theme_font_size_override("font_size", 12)
+	v.add_child(latest)
 
 func add(text: String, fn: Callable, main_one := false) -> Button:
 	var b: Button = main.button(text, fn, 48)
@@ -96,6 +99,28 @@ func home() -> void:
 		else: confirm(nb, "new", "Zastąpić obecne miasto? Stuknij", new_game))
 	add("Wczytaj zapis", load_list)
 	if playing or cur != "": add("Zapisz grę", save_list)
+	add("Grafika: %s" % main.graphics.NAMES[main.graphics.level], graphics_list)
+	add("Wyjdź z gry", quit_game)
+
+func graphics_list() -> void:
+	clear("Jakość grafiki")
+	for i in [2, 1, 0]:
+		add(main.graphics.NAMES[i], set_graphics.bind(i), i == main.graphics.level)
+	var l: Label = main.wrap_label(13)
+	l.text = main.graphics.INFO[main.graphics.level]
+	list.add_child(l)
+	add("Wstecz", home)
+
+func set_graphics(i: int) -> void:
+	main.graphics.level = i
+	main.graphics.save_level()
+	main.graphics.apply(main)
+	graphics_list()
+
+# zapisuje tylko wtedy, gdy gracz był w mieście, żeby nie tworzyć pustego zapisu
+func quit_game() -> void:
+	if playing: main.game.save()
+	main.get_tree().quit()
 
 func new_game() -> void:
 	main.game.fresh()

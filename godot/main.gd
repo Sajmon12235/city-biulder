@@ -8,6 +8,7 @@ const Updater := preload("res://updater.gd")
 const Tycoon := preload("res://tycoon.gd")
 const Hud := preload("res://hud.gd")
 const Menu := preload("res://menu.gd")
+const Graphics := preload("res://graphics.gd")
 const Planet := preload("res://planet.gd")
 const MONTH := 4.0         # sekund na miesiąc przy 1x
 const N := 96
@@ -23,6 +24,7 @@ var updater := Updater.new()
 var tycoon := Tycoon.new()
 var hud := Hud.new()
 var menu := Menu.new()
+var graphics := Graphics.new()
 var ui_root: Control
 var drawer: VBoxContainer      # rozwijany pasek na górze
 var build_box: VBoxContainer   # rozwijany pasek budowania
@@ -136,6 +138,8 @@ func _ready() -> void:
 	add_child(timer)
 	progress()
 	refresh()
+	graphics.load_level()
+	graphics.apply(self)
 	menu.setup(self, ui_root)
 	menu.open()
 	farm_news()
@@ -592,8 +596,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# przycisk "wstecz" w telefonie: otwiera menu, a w menu wychodzi z gry
 		if menu.screen.visible:
-			game.save()
-			get_tree().quit()
+			menu.quit_game()
 		else:
 			game.save()
 			menu.open()

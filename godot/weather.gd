@@ -20,6 +20,8 @@ var air := MeshInstance3D.new()
 var air_mat := ShaderMaterial.new()
 var snow: MultiMeshInstance3D
 var kind := 0
+var drop_share := 1.0      # ustawienia grafiki
+var clouds_on := true
 var now := {}
 var wet := 0.0
 var cold := 0.0
@@ -140,6 +142,9 @@ func apply(dt: float, dist: float, vx: float, vz: float, snap := false) -> void:
 	sun.light_energy = lerpf(now.sun, 0.66, n) + bolt
 	sun.light_color = (now.sc as Color).lerp(Color("#90a8ee"), n).lerp(Color("#ff9a4a"), dusk*0.75)
 	env.ambient_light_energy = lerpf(now.amb, 1.2, n) + bolt*0.4
+	if not sun.shadow_enabled:
+		sun.light_energy *= 1.25
+		env.ambient_light_energy *= 1.15
 	env.ambient_light_color = (now.ac as Color).lerp(Color("#7d92d0"), n).lerp(Color("#d0a0a0"), dusk*0.3)
 	var horizon := (now.hor as Color).lerp(Color("#1c2a50"), n).lerp(Color("#f08a58"), dusk*0.65)
 	sky_mat.set_shader_parameter("top_color", (now.top as Color).lerp(Color("#0a1230"), n))
@@ -159,11 +164,11 @@ func apply(dt: float, dist: float, vx: float, vz: float, snap := false) -> void:
 	RenderingServer.global_shader_parameter_set("lamps", maxf(clampf((1.6-now.sun)*0.9, 0.0, 1.0)*0.7, smoothstep(0.3, 0.75, n)))
 	cloud_mat.set_shader_parameter("fade", smoothstep(32.0, 75.0, dist)*lerpf(0.8, 0.5, far))
 	cloud_mat.set_shader_parameter("light", clamp(0.35+now.sun*0.35, 0.4, 1.0)*(1.0 - n*0.7))
-	clouds.visible = dist > 32.0
+	clouds.visible = clouds_on and dist > 32.0
 	var spread := clampf(dist/24.0, 0.6, 3.0)
 	for pair in [[rain, now.rain], [snow, now.snow]]:
 		var node: MultiMeshInstance3D = pair[0]
-		node.multimesh.visible_instance_count = int(node.multimesh.instance_count * pair[1])
+		node.multimesh.visible_instance_count = int(node.multimesh.instance_count * pair[1] * drop_share)
 		node.visible = pair[1] > 0.02
 		node.position = Vector3(vx, 0, vz)
 		node.scale = Vector3(spread, 1.0, spread)

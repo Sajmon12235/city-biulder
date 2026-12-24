@@ -1,10 +1,11 @@
 # Aktualizacje: sprawdza wersja.json na GitHubie i otwiera pobieranie nowej instalki
 extends Node
 
-const CODE := 11            # musi być równe version/code w export_presets.cfg
-const NAME := "2.0"
+const CODE := 12            # musi być równe version/code w export_presets.cfg
+const NAME := "2.1"
 const INFO := "https://raw.githubusercontent.com/Sajmon12235/city-biulder/main/wersja.json"
 const PAGE := "https://github.com/Sajmon12235/city-biulder/"
+const LATEST := PAGE + "raw/main/CityBuilder2026.apk"
 
 var url := INFO
 var http := HTTPRequest.new()
@@ -45,6 +46,10 @@ func _done(result: int, code: int, _headers: PackedStringArray, body: PackedByte
 	else:
 		apk = ""
 		status.emit("Masz najnowszą wersję (%s)" % NAME, false)
+
+# pobiera to, co teraz leży na GitHubie, bez sprawdzania numeru wersji
+func download_latest() -> void:
+	OS.shell_open("%s?t=%d" % [LATEST, int(Time.get_unix_time_from_system())])
 
 func press() -> void:
 	if apk != "": OS.shell_open(apk)
