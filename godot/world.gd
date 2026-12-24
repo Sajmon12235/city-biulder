@@ -45,6 +45,8 @@ const NO_SHADOW := ["blob","water","pad","glow","steam","spray","stars1","stars2
 var life: Node3D
 var far := false
 var life_on := true        # ustawienia grafiki
+var building := {}         # indeks pola -> sekundy do końca prac (tylko wygląd)
+const BUILD_TIME := 6.0
 
 func solid(color := Color.WHITE, tex: Texture2D = null) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -508,14 +510,16 @@ func model(i: int, pipes_view: bool) -> void:
 			face = Basis(Vector3.UP, river_yaw(x, y))
 			top = Civic.pump(self, l)
 			face = Basis()
+	if building.has(i):
+		scaffold(maxf(top, 0.35))
 	if t in ["house","shop","office","hotel"]:
 		put("pad", Vector3(0.96, 0.012, 0.96), "#aba89f", 0, 0.006, 0)
 	if l > 1 and t != "" and t != "road":
 		put("stars1" if l == 2 else "stars2", Vector3.ONE, "#ffd43b", 0, maxf(top,0.3)+0.15 if t in ["fac","sew","power","school","kinder","clinic","fire","airport","pump","wind","farm","fish","forage","orchard"] else 0.14, 0)
-	if t in ["farm","fish","forage"] and not q.on: label(holder, "!", maxf(top,0.3)+0.45, Color("#ff5a4f"), 56)
+	if t == "forage" and not q.on: label(holder, "BRAK DRZEW", maxf(top,0.3)+0.45, Color("#ff5a4f"), 28)
 	if t in Game.BIZ:
-		var warn := "!" if not q.on else ("" if not pipes_view else ("BRAK WODY" if not q.water else ("BRAK KANAL." if not q.sew else "")))
-		if warn != "": label(holder, warn, max(top,0.3)+0.45, Color("#ff5a4f"), 56 if warn == "!" else 28)
+		var warn := "" if not q.on or not pipes_view else ( "BRAK WODY" if not q.water else ("BRAK KANAL." if not q.sew else ""))
+		if warn != "": label(holder, warn, max(top,0.3)+0.45, Color("#ff5a4f"), 28)
 	if pipes_view and (q.p or t == "pump" or t == "sew"):
 		var color := Color("#1597e5") if q.wet else Color("#3d4148")
 		var segs := [Vector4(0,0,0.22,0.22)]
@@ -533,6 +537,37 @@ func model(i: int, pipes_view: bool) -> void:
 		add_child(holder); extras[i] = holder
 	else:
 		holder.free()
+
+# rusztowanie, płot i żuraw na czas budowy
+func scaffold(top: float) -> void:
+	var h := top + 0.08
+	for x in [-0.4, 0.4]:
+		for z in [-0.4, 0.4]: bx(0.02, h, 0.02, "#c9a15a", x, 0, z)
+	var y := 0.2
+	while y < h:
+		for z in [-0.4, 0.4]: bx(0.82, 0.015, 0.05, "#d9b368", 0, y, z)
+		for x in [-0.4, 0.4]: bx(0.05, 0.015, 0.82, "#d9b368", x, y, 0)
+		y += 0.22
+	for k in [-0.47, 0.47]:
+		bx(0.96, 0.1, 0.012, "#2668c9", 0, 0, k)
+		bx(0.012, 0.1, 0.96, "#2668c9", k, 0, 0)
+	bx(0.035, h+0.35, 0.035, "#f2b705", 0.43, 0, -0.43)
+	bx(0.6, 0.03, 0.03, "#f2b705", 0.16, h+0.32, -0.43)
+	bx(0.008, 0.18, 0.008, "#333333", -0.1, h+0.14, -0.43)
+	bx(0.07, 0.05, 0.07, "#b0763c", -0.1, h+0.1, -0.43)
+
+func construct(i: int) -> void:
+	building[i] = BUILD_TIME
+
+# odlicza prace; true = któraś budowa właśnie się skończyła
+func work(dt: float) -> bool:
+	var done := false
+	for i in building.keys():
+		building[i] -= dt
+		if building[i] <= 0.0:
+			building.erase(i)
+			done = true
+	return done
 
 # strona pola od rzeki (ujęcie wody obraca się frontem do niej)
 func river_yaw(x: int, y: int) -> float:
@@ -629,7 +664,7 @@ func state_key(i: int, pipes_view: bool) -> String:
 		pv = "%s%s%s" % [q.p, q.wet, q.water and q.sew]
 		for j in game.near(i): pv += "1" if game.node_cell(game.g[j]) else "0"
 		pv += "%s%s" % [q.water, q.sew]
-	return "%s|%d|%s|%s|%s|%s" % [q.t, q.l, q.on, q.br, extra, pv]
+	return "%s|%d|%s|%s|%s|%s|%s" % [q.t, q.l, q.on, q.br, extra, pv, building.has(i)]
 
 func sync(tool: String) -> void:
 	var pv := tool in ["pipe","pump","sew"]

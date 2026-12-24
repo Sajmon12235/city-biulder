@@ -9,6 +9,7 @@ const Tycoon := preload("res://tycoon.gd")
 const Hud := preload("res://hud.gd")
 const Menu := preload("res://menu.gd")
 const Graphics := preload("res://graphics.gd")
+const GameUi := preload("res://gameui.gd")
 const Planet := preload("res://planet.gd")
 const MONTH := 4.0         # sekund na miesiąc przy 1x
 const N := 96
@@ -25,6 +26,7 @@ var tycoon := Tycoon.new()
 var hud := Hud.new()
 var menu := Menu.new()
 var graphics := Graphics.new()
+var ui := GameUi.new()
 var ui_root: Control
 var drawer: VBoxContainer      # rozwijany pasek na górze
 var build_box: VBoxContainer   # rozwijany pasek budowania
@@ -40,7 +42,7 @@ var update_button: Button
 var sun := DirectionalLight3D.new()
 var cam := Camera3D.new()
 var mark := MeshInstance3D.new()
-var tool := "power"
+var tool := "pan"
 var sel := Vector2i(-1,-1)
 var vx := 0.0
 var vz := 0.0
@@ -185,32 +187,27 @@ func build_ui() -> void:
 	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(screen)
+	ui.main = self
+	# dymki nad budynkami leżą najniżej
+	ui.bubbles = Control.new()
+	ui.bubbles.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.bubbles.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(ui.bubbles)
+	root.move_child(ui.bubbles, 0)
 	# góra
 	top_ui = PanelContainer.new()
+	top_ui.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	top_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(top_ui)
 	var tv := VBoxContainer.new()
 	var m := MarginContainer.new()
 	m.add_theme_constant_override("margin_top", 26)
+	m.add_theme_constant_override("margin_left", 6)
+	m.add_theme_constant_override("margin_right", 6)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(tv)
 	top_ui.add_child(m)
-	var head := HBoxContainer.new()
-	tv.add_child(head)
-	var stats_button := button("", func():
-		stats_open = not stats_open
-		refresh(), 40)
-	stats_button.clip_text = false
-	stats_button.add_theme_font_size_override("font_size", 14)
-	head.add_child(stats_button)
-	stat = wrap_label(14)
-	stats_button.add_child(stat)
-	stat.set_anchors_preset(Control.PRESET_FULL_RECT)
-	stat.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	stat.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stat.resized.connect(func(): stats_button.custom_minimum_size.y = max(40.0, stat.get_minimum_size().y+16))
-	menu_button = button("Menu ▼", func(): open_drawer(not drawer.visible), 40)
-	menu_button.size_flags_horizontal = Control.SIZE_FILL
-	menu_button.custom_minimum_size.x = 82
-	head.add_child(menu_button)
+	ui.build_top(tv)
 	msg = wrap_label(13)
 	msg.add_theme_color_override("font_color", Color("#ffe08a"))
 	top_box = tv       # msg trafia do dymka nad mapą (hud.gd)
@@ -237,40 +234,8 @@ func build_ui() -> void:
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(gap)
-	# dół
-	bottom_ui = PanelContainer.new()
-	screen.add_child(bottom_ui)
-	var bv := VBoxContainer.new()
-	bottom_ui.add_child(bv)
-	var handle := HBoxContainer.new()
-	bv.add_child(handle)
-	build_button = button("", func(): open_build(not build_box.visible), 48)
-	build_button.add_theme_font_size_override("font_size", 13)
-	build_button.size_flags_stretch_ratio = 1.7
-	handle.add_child(build_button)
-	build_box = VBoxContainer.new()
-	bv.add_child(build_box)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	build_box.add_child(grid)
-	for name_ in CAT:
-		var b := button(name_, show_cat.bind(name_), 34)
-		b.toggle_mode = true
-		b.add_theme_font_size_override("font_size", 12)
-		grid.add_child(b)
-		tabs[name_] = b
-	row = HBoxContainer.new()
-	build_box.add_child(row)
-	for k in Game.T:
-		var label_: String = Game.T[k][0]
-		if Game.T[k][1] > 0: label_ += "\n%d zł" % Game.T[k][1]
-		elif k == "up": label_ += "\nbudynek"
-		else: label_ += "\ni przesuń"
-		var b := button(label_, pick_tool.bind(k), 48)
-		b.toggle_mode = true
-		b.add_theme_font_size_override("font_size", 13)
-		buttons[k] = b
-	for k in ["up","doze","pan"]: handle.add_child(buttons[k])
+	ui.build_bottom(screen)
+	ui.build_sides(root)
 	add_child(updater)
 	updater.status.connect(func(text, available):
 		var b: Button = menu.update_button
@@ -278,10 +243,8 @@ func build_ui() -> void:
 		for s in ["normal","hover","pressed"]:
 			if available: b.add_theme_stylebox_override(s, style("#2e8b57","#8fe3b0"))
 			else: b.remove_theme_stylebox_override(s)
-		if available: say("Jest nowa wersja gry. Otwórz Menu i zapisy, by ją pobrać."))
+		if available: say("Jest nowa wersja gry. Stuknij koło zębate i zapisy, by ją pobrać."))
 	updater.check.call_deferred()
-	var pad := Control.new(); pad.custom_minimum_size.y = 12
-	bv.add_child(pad)
 	# panel statystyk
 	info = PanelContainer.new()
 	info.add_theme_stylebox_override("panel", style("#ffffff","",14))
@@ -290,7 +253,7 @@ func build_ui() -> void:
 	info_box.custom_minimum_size.x = 200
 	info.add_child(info_box)
 	root.add_child(info)
-	show_cat("Prąd i fabryki")
+	show_cat("Dom i drogi")
 	buttons[tool].button_pressed = true
 
 func show_cat(name_: String) -> void:
@@ -300,20 +263,19 @@ func show_cat(name_: String) -> void:
 
 func open_drawer(on: bool) -> void:
 	drawer.visible = on
-	menu_button.text = "Menu ▲" if on else "Menu ▼"
 
 func open_build(on: bool) -> void:
 	build_box.visible = on
-	build_label()
-
-func build_label() -> void:
-	var name_: String = Game.T[tool][0]
-	var cost: int = Game.T[tool][1]
-	build_button.text = "%s Buduj\n%s%s" % ["▼" if build_box.visible else "▲", name_, "  %d zł" % cost if cost > 0 else ""]
+	if on:
+		open_drawer(false)
+		sel = Vector2i(-1,-1)
+		show_info()
+	elif tool != "up" and tool != "doze": pick_tool("pan")
 
 # po wczytaniu lub nowej grze
 func world_changed() -> void:
 	sel = Vector2i(-1,-1)
+	world.building.clear()
 	hud.reset()
 	progress()
 	refresh()
@@ -328,7 +290,7 @@ func pick_tool(k: String) -> void:
 	tool = k
 	sel = Vector2i(-1,-1)
 	for n in buttons: buttons[n].button_pressed = n == k
-	build_label()
+	if k in ["up","doze","pan"]: build_box.visible = false
 	say({"pan":"Stuknij budynek, by zobaczyć statystyki. Przeciągaj, by przesuwać mapę.","up":"Stuknij budynek, by go ulepszyć (maks. poziom 3).","pipe":"Przeciągaj, by kłaść rury. Mogą iść pod drogą.","pump":"Postaw przy rzece i połącz rurami z domami.","field":"Przeciągaj, by orać pola. Muszą być do 4 pól od farmy.","farm":"Farma musi stać przy drodze. Obsługuje pola w pobliżu i ma krowy.","orchard":"Sad nie potrzebuje farmy. Najwięcej owoców daje jesienią.","fish":"Przystań: przy wodzie i z drogą obok. Łowi cały rok.","forage":"Chata zbieracza: im więcej drzew w pobliżu, tym więcej jedzenia.","sew":"Połącz rurami z domami, by odbierać ścieki.","road":"Przeciągaj palcem, by rysować drogę. Dwoma palcami przesuwasz i obracasz."}.get(k,""))
 	refresh()
 
@@ -337,12 +299,8 @@ func say(text: String) -> void:
 	hud.said()
 
 func refresh() -> void:
-	var s := game.st
-	stat.text = "%d zł  %s%d/mies.\nLudzie %d  Jedz. %d%s  Zad. %d%%  %s" % [game.money, "+" if s.income >= 0 else "", s.income, s.pop, game.food, " (głód!)" if s.hungry else "", s.happy, "▲" if stats_open else "▼"]
-	if stats_open:
-		stat.text += "\nPraca %d  Prąd %d/%d\nWoda %d/%d  Kanalizacja %d/%d\nŻywność %d/%d  (+%d −%d)\nMiesiąc %d, %s" % [s.jobs, s.used, s.cap, s.water, s.all, s.clean, s.all, game.food, s.store, roundi(s.prod), roundi(s.eat), game.month, Game.SEASONS[game.season()]]
-	build_label()
 	world.sync(tool)
+	ui.update()
 	hud.refresh()
 	show_info()
 
@@ -380,6 +338,8 @@ func _process(dt: float) -> void:
 	sun.directional_shadow_max_distance = clamp(dist*2.2, 18.0, 160.0)
 	weather.apply(dt, dist, vx, vz)
 	world.animate(dt*speed)
+	if world.work(dt): world.sync(tool)
+	ui.frame(dt)
 	mark.visible = sel.x >= 0
 	if sel.x >= 0:
 		mark.transform = Planet.place(Vector3(sel.x-H, 0.05, sel.y-H))
@@ -432,6 +392,7 @@ func act(c: Vector2i) -> void:
 	var text := game.build(tool, c.x, c.y)
 	say(text)
 	if before != game.money:
+		if not is_paint() and tool != "pipe": world.construct(c.y*N+c.x)
 		progress()
 		refresh()
 		game.save()
@@ -535,9 +496,17 @@ func show_info() -> void:
 			if not game.locked(r): sel = Vector2i(-1,-1)
 			progress(); refresh(); game.save()))
 	else:
-		line("Most" if q.br != "" else (Game.T[t][0] if Game.T.has(t) else "Rura"), "")
 		var upg := Game.T.has(t) and t not in ["road","field"]
-		if upg: line("Poziom", "%d z 3" % l)
+		var head := HBoxContainer.new()
+		info_box.add_child(head)
+		var key: String = q.br if q.br != "" else (t if Game.T.has(t) else "pipe")
+		head.add_child(ui.picture(ui.thumb(key), 54))
+		var title := Label.new()
+		title.text = "Most" if q.br != "" else (Game.T[t][0] if Game.T.has(t) else "Rura")
+		if upg: title.text += "\n" + "★".repeat(l) + "☆".repeat(3-l)
+		title.add_theme_color_override("font_color", Color("#17323b"))
+		title.add_theme_font_size_override("font_size", 16)
+		head.add_child(title)
 		if t in Game.BIZ:
 			line("Działa", "tak" if q.on else "nie")
 			line("Droga obok", ok.call(game.by_road(sel.x,sel.y)))
@@ -578,10 +547,33 @@ func show_info() -> void:
 		if q.p: line("Rura pod spodem", "z wodą" if q.wet else "bez wody")
 		var price := game.up_price(q) if upg else 0
 		if price > 0:
-			info_box.add_child(button("Ulepsz za %d zł" % price, func():
-				say(game.build("up", sel.x, sel.y)); progress(); refresh(); game.save()))
+			line("Po rozbudowie", up_gain(t, l))
+			var up := button("Rozbuduj za %d zł" % price, func():
+				var before: int = game.money
+				say(game.build("up", sel.x, sel.y))
+				if game.money != before: world.construct(sel.y*N+sel.x)
+				progress(); refresh(); game.save(), 48)
+			up.icon = ui.icon("helmet")
+			up.expand_icon = true
+			up.add_theme_constant_override("icon_max_width", 30)
+			for st in ["normal","hover","pressed"]: up.add_theme_stylebox_override(st, style("#2e8b57","#8fe3b0"))
+			up.disabled = game.money < price
+			info_box.add_child(up)
 	info_box.add_child(button("Zamknij", func(): sel = Vector2i(-1,-1); show_info(), 32))
 	info.reset_size.call_deferred()
+
+# co da następny poziom
+func up_gain(t: String, l: int) -> String:
+	var n := l+1
+	if t == "house": return "%d mieszkańców" % (n*6)
+	if t in Game.JOBS: return "%d miejsc pracy" % (Game.JOBS[t]*n)
+	if t == "power": return "moc %d" % (30*n)
+	if t == "wind": return "moc %d" % (10*n)
+	if t == "pump" or t == "sew": return "wydajność %d" % (30*n)
+	if t == "park": return "zadowolenie +%d%%" % (4*n)
+	if t in CARE: return "do %d mieszk." % (200*n)
+	if t == "farm": return "%d pól" % (Game.FIELDS_PER_FARM*n)
+	return "więcej plonów"
 
 func place_info() -> void:
 	if not info.visible: return
@@ -597,6 +589,12 @@ func _notification(what: int) -> void:
 		# przycisk "wstecz" w telefonie: otwiera menu, a w menu wychodzi z gry
 		if menu.screen.visible:
 			menu.quit_game()
+		elif build_box.visible or info.visible or hud.open != "":
+			# najpierw zamykamy to, co otwarte w grze
+			build_box.visible = false
+			sel = Vector2i(-1,-1)
+			show_info()
+			if hud.open != "": hud.toggle("")
 		else:
 			game.save()
 			menu.open()

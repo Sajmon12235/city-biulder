@@ -1,8 +1,8 @@
 # Aktualizacje: sprawdza wersja.json na GitHubie i otwiera pobieranie nowej instalki
 extends Node
 
-const CODE := 12            # musi być równe version/code w export_presets.cfg
-const NAME := "2.1"
+const CODE := 13            # musi być równe version/code w export_presets.cfg
+const NAME := "2.2"
 const INFO := "https://raw.githubusercontent.com/Sajmon12235/city-biulder/main/wersja.json"
 const PAGE := "https://github.com/Sajmon12235/city-biulder/"
 const LATEST := PAGE + "raw/main/CityBuilder2026.apk"

@@ -18,7 +18,7 @@ const GOALS := [
 	["food","Zgromadź 300 porcji żywności","Więcej pól, sadów i przystani. Zimą zbiory maleją.",250,300],
 	["water","Doprowadź wodę do 3 budynków","Ujęcie wody przy rzece, potem rury do domów.",300,3],
 	["sew","Podłącz kanalizację do 3 budynków","Oczyszczalnia i rury obok budynków.",300,3],
-	["up","Ulepsz dowolny budynek","Przycisk Ulepsz budynek, potem stuknij.",200,1],
+	["up","Ulepsz dowolny budynek","Przycisk Rozbuduj (kask), potem stuknij budynek.",200,1],
 	["pop150","Zamieszkaj 150 osób","Pamiętaj o miejscach pracy i prądzie.",400,150],
 	["fire","Zbuduj straż pożarną","Zakładka Usługi. Straż chroni przed pożarami.",250,1],
 	["edu","Zbuduj przedszkole i szkołę","Zakładka Usługi.",400,2],

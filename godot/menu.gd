@@ -127,7 +127,7 @@ func new_game() -> void:
 	main.game.save()
 	main.world_changed()
 	close()
-	main.say("Nowe miasto. Zacznij od elektrowni, drogi i domów.")
+	main.say("Nowe miasto. Stuknij młotek i zacznij od elektrowni, drogi i domów.")
 
 func load_list() -> void:
 	clear("Wczytaj zapis")
